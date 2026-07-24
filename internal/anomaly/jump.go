@@ -8,7 +8,6 @@ import (
 	"github.com/octoultra/fit-cleaner/internal/segment"
 )
 
-// JumpDetector обнаруживает резкие скачки позиции
 type JumpDetector struct{}
 
 func NewJumpDetector() *JumpDetector {
@@ -19,25 +18,21 @@ func (d *JumpDetector) Detect(records []fit.Record, cfg *Config) []segment.Obser
 	var obs []segment.Observation
 
 	for i := 1; i < len(records); i++ {
-		prev := records[i-1]
-		curr := records[i]
-
-		if !curr.Valid || !prev.Valid {
+		if !records[i].Valid || !records[i-1].Valid {
 			continue
 		}
-		if !curr.HasPosition() || !prev.HasPosition() {
+		if !records[i].HasPosition() || !records[i-1].HasPosition() {
 			continue
 		}
 
-		dt := curr.Timestamp.Sub(prev.Timestamp).Seconds()
+		dt := records[i].Timestamp.Sub(records[i-1].Timestamp).Seconds()
 		if dt <= 0 {
 			continue
 		}
 
-		dist := haversine(prev.Latitude, prev.Longitude, curr.Latitude, curr.Longitude)
+		dist := fit.Haversine(records[i-1].Latitude, records[i-1].Longitude,
+			records[i].Latitude, records[i].Longitude)
 
-		// Скачок: большое расстояние за короткое время
-		// Порог: cfg.JumpDistance метров за 1 секунду
 		if dt <= 2.0 && dist > cfg.JumpDistance {
 			confidence := math.Min(1.0, dist/(cfg.JumpDistance*3))
 			obs = append(obs, segment.Observation{

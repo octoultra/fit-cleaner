@@ -1,12 +1,33 @@
 package anomaly
 
 import (
+	"github.com/octoultra/fit-cleaner/internal/config"
 	"github.com/octoultra/fit-cleaner/internal/fit"
 	"github.com/octoultra/fit-cleaner/internal/segment"
 )
 
-// Pipeline запускает все детекторы и возвращает сегменты для удаления
+// MaxBreakSpeed возвращает максимальную правдоподобную устойчивую скорость
+// для профиля — используется как граница "разрыва" трека: любое смещение,
+// требующее скорости выше этой, не может быть объяснено непрерывным
+// движением, сколько бы времени ни прошло.
+func MaxBreakSpeed(profile config.Profile) float64 {
+	switch profile {
+	case config.ProfileRun:
+		return 5.0
+	case config.ProfileRide:
+		return 10.0
+	case config.ProfileWalk:
+		return 2.0
+	default:
+		return 5.0
+	}
+}
+
+// Pipeline запускает все детекторы, расширяет сегменты и возвращает финальные сегменты для удаления
 func Pipeline(records []fit.Record, cfg *Config) []segment.Segment {
+	// Сначала вычисляем дистанции и скорости по координатам
+	fit.CalculateDistancesAndSpeed(records)
+
 	var allObs []segment.Observation
 
 	// Запускаем все детекторы
@@ -19,7 +40,6 @@ func Pipeline(records []fit.Record, cfg *Config) []segment.Segment {
 		NewTimestampDetector(),
 		NewFreezeDetector(),
 		NewDistanceDetector(),
-		NewSpeedCompareDetector(),
 	}
 
 	for _, d := range detectors {
@@ -31,12 +51,14 @@ func Pipeline(records []fit.Record, cfg *Config) []segment.Segment {
 	segments := segment.DetectSegments(allObs, cfg.SegmentMergeGap)
 
 	// Фильтруем по уверенности
-	var result []segment.Segment
+	var confirmed []segment.Segment
 	for _, seg := range segments {
-		if segment.ShouldRemove(seg, 0.5) { // минимальная уверенность 0.5
-			result = append(result, seg)
+		if segment.ShouldRemove(seg, 0.5) {
+			confirmed = append(confirmed, seg)
 		}
 	}
 
-	return result
+	// Расширяем сегменты, чтобы разорвать трек
+	expanded := segment.ExpandToBreak(records, confirmed, MaxBreakSpeed(cfg.Profile))
+	return expanded
 }
