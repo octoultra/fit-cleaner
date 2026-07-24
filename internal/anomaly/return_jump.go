@@ -34,11 +34,11 @@ func (d *ReturnJumpDetector) Detect(records []fit.Record, cfg *Config) []segment
 		}
 
 		// C -> X должен быть большим
-		jumpCX := haversine(c.Latitude, c.Longitude, x.Latitude, x.Longitude)
+		jumpCX := fit.Haversine(c.Latitude, c.Longitude, x.Latitude, x.Longitude)
 		// X -> A' должен быть большим
-		jumpXA := haversine(x.Latitude, x.Longitude, ap.Latitude, ap.Longitude)
+		jumpXA := fit.Haversine(x.Latitude, x.Longitude, ap.Latitude, ap.Longitude)
 		// C -> A' должен быть маленьким (возврат)
-		distCA := haversine(c.Latitude, c.Longitude, ap.Latitude, ap.Longitude)
+		distCA := fit.Haversine(c.Latitude, c.Longitude, ap.Latitude, ap.Longitude)
 
 		minJump := cfg.JumpDistance * 0.8
 

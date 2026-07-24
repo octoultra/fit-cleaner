@@ -8,7 +8,6 @@ import (
 	"github.com/octoultra/fit-cleaner/internal/segment"
 )
 
-// AccelerationDetector обнаруживает невозможное ускорение
 type AccelerationDetector struct{}
 
 func NewAccelerationDetector() *AccelerationDetector {
@@ -19,43 +18,28 @@ func (d *AccelerationDetector) Detect(records []fit.Record, cfg *Config) []segme
 	var obs []segment.Observation
 
 	for i := 2; i < len(records); i++ {
-		r0 := records[i-2]
-		r1 := records[i-1]
-		r2 := records[i]
-
-		if !r0.Valid || !r1.Valid || !r2.Valid {
-			continue
-		}
-		if !r0.HasPosition() || !r1.HasPosition() || !r2.HasPosition() {
+		if !records[i].Valid || !records[i-1].Valid || !records[i-2].Valid {
 			continue
 		}
 
-		dt1 := r1.Timestamp.Sub(r0.Timestamp).Seconds()
-		dt2 := r2.Timestamp.Sub(r1.Timestamp).Seconds()
-		if dt1 <= 0 || dt2 <= 0 {
+		dt := records[i].Timestamp.Sub(records[i-2].Timestamp).Seconds()
+		if dt <= 0 {
 			continue
 		}
 
-		dist1 := haversine(r0.Latitude, r0.Longitude, r1.Latitude, r1.Longitude)
-		dist2 := haversine(r1.Latitude, r1.Longitude, r2.Latitude, r2.Longitude)
-
-		speed1 := dist1 / dt1
-		speed2 := dist2 / dt2
-
-		accel := (speed2 - speed1) / dt2
+		accel := (records[i].CalcSpeed - records[i-2].CalcSpeed) / dt
 		accelAbs := math.Abs(accel)
 
-		// Пороги ускорения (м/с²)
 		var threshold float64
 		switch cfg.Profile {
 		case "run":
-			threshold = 15.0 // ~1.5g
+			threshold = 5.0
 		case "ride":
-			threshold = 20.0 // ~2g
-		case "walk":
 			threshold = 8.0
+		case "walk":
+			threshold = 3.0
 		default:
-			threshold = 15.0
+			threshold = 5.0
 		}
 
 		if accelAbs > threshold {

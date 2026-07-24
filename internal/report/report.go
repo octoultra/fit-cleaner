@@ -1,16 +1,18 @@
 package report
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+)
 
-// Report содержит результаты анализа
 type Report struct {
-	InputFile        string
-	TotalRecords     int
-	RemovedRecords   int
-	Segments         int
-	MaxDetectedSpeed float64 // km/h
-	MaxGPSJump       float64 // meters
-	OutputFile       string
+	InputFile        string  `json:"input"`
+	TotalRecords     int     `json:"total_records"`
+	RemovedRecords   int     `json:"removed_records"`
+	Segments         int     `json:"segments"`
+	MaxDetectedSpeed float64 `json:"max_detected_speed_kmh"` // km/h
+	MaxGPSJump       float64 `json:"max_gps_jump_m"`         // meters
+	OutputFile       string  `json:"output"`
 }
 
 func (r *Report) Print() {
@@ -21,4 +23,8 @@ func (r *Report) Print() {
 	fmt.Printf("Maximum detected speed:\n    %.0f km/h\n\n", r.MaxDetectedSpeed)
 	fmt.Printf("Maximum GPS jump:\n    %.0f m\n\n", r.MaxGPSJump)
 	fmt.Printf("Output:\n    %s\n", r.OutputFile)
+}
+
+func (r *Report) ToJSON() ([]byte, error) {
+	return json.MarshalIndent(r, "", "  ")
 }
